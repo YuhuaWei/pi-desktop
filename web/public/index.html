@@ -91,9 +91,10 @@
     border-radius: 14px; display: flex; flex-direction: column; flex-shrink: 0;
     overflow: hidden;
   }
-  /* ---- 侧边栏折叠（Ctrl+B） ---- */
-  #sidebar { transition: width .22s ease, opacity .18s ease, border-color .22s ease; }
-  body.sidebar-collapsed #sidebar { width: 0; border-width: 0; opacity: 0; }
+  /* ---- 侧边栏折叠：往左滑出（Ctrl+B） ---- */
+  #sidebar { transition: margin-left .22s ease; }
+  #main { overflow: hidden; }
+  body.sidebar-collapsed #sidebar { margin-left: calc(-1 * var(--sidebar-w) - 10px); }
   /* ---- 侧边栏导航（WorkBuddy 骨架） ---- */
   .sb-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 4px; }
   .sb-nav-item {
