@@ -91,6 +91,9 @@
     border-radius: 14px; display: flex; flex-direction: column; flex-shrink: 0;
     overflow: hidden;
   }
+  /* ---- 侧边栏折叠（Ctrl+B） ---- */
+  #sidebar { transition: width .22s ease, opacity .18s ease, border-color .22s ease; }
+  body.sidebar-collapsed #sidebar { width: 0; border-width: 0; opacity: 0; }
   /* ---- 侧边栏导航（WorkBuddy 骨架） ---- */
   .sb-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 4px; }
   .sb-nav-item {
@@ -382,6 +385,7 @@
 </head>
 <body>
 <header>
+  <button class="toolbar-btn" id="btn-sidebar" onclick="toggleSidebar()" title="收起/展开侧边栏 (Ctrl+B)" style="padding:4px 8px;font-size:15px;line-height:1">☰</button>
   <span class="logo">pi</span>
   <button class="toolbar-btn" id="btn-model" onclick="showModelModal()" title="切换模型">模型: ...</button>
   <button class="toolbar-btn" id="btn-thinking" onclick="showThinkingModal()" title="切换思考强度">思考: ...</button>
@@ -609,6 +613,22 @@ setTimeout(() => { if (isTestMode()) runFpsDiagnosis(); }, 2000);
     requestAnimationFrame(loop);
   })();
 })();
+/* ---- 侧边栏折叠（Ctrl+B 切换，状态持久化） ---- */
+function toggleSidebar(force) {
+  const collapsed = force !== undefined ? force : !document.body.classList.contains('sidebar-collapsed');
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  try { localStorage.setItem('pi-sidebar-collapsed', collapsed ? '1' : '0'); } catch {}
+  // 布局变了：滚动区宽度变化 → 重算最大滚动位置
+  if (typeof _refreshMax === 'function') { _refreshMax(); if (typeof _apply === 'function') _apply(); }
+  setTimeout(() => { if (typeof _refreshMax === 'function') { _refreshMax(); if (typeof _apply === 'function') _apply(); } }, 250);
+}
+try { if (localStorage.getItem('pi-sidebar-collapsed') === '1') document.body.classList.add('sidebar-collapsed'); } catch {}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+    e.preventDefault();
+    toggleSidebar();
+  }
+});
 function sbNavClick(el) {
   document.querySelectorAll('.sb-nav-item').forEach((x) => x.classList.remove('active'));
   el.classList.add('active');
