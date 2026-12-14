@@ -13,7 +13,7 @@
     --text: #e4e8f0; --muted: #8b93a7; --accent: #4f8cff;
     --user-bubble: #1e3a5f; --ai-bubble: #1b2029;
     --code-bg: #0a0c12; --tool-bg: #232a38; --green: #4ade80;
-    --sidebar-w: 260px;
+    --sidebar-w: 220px;
   }
   /* ---- 亮色主题 ---- */
   body.theme-light {
@@ -51,8 +51,9 @@
     display: flex; flex-direction: column;
   }
   header {
-    padding: 8px 12px 8px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+    height: 38px; box-sizing: border-box;
+    padding: 0 12px 0 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
     -webkit-app-region: drag;
     user-select: none;
   }
@@ -80,7 +81,7 @@
   }
   .toolbar-btn:hover { border-color: var(--accent); color: var(--accent); }
 
-  #main { flex: 1; display: flex; min-height: 0; padding: 10px 12px 12px; gap: 10px; }
+  #main { flex: 1; display: flex; min-height: 0; padding: 8px 10px; gap: 8px; }
 
   /* ---- 侧边栏 ---- */
   #sidebar {
@@ -88,6 +89,29 @@
     border-radius: 14px; display: flex; flex-direction: column; flex-shrink: 0;
     overflow: hidden;
   }
+  /* ---- 侧边栏导航（WorkBuddy 骨架） ---- */
+  .sb-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 4px; }
+  .sb-nav-item {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 7px 10px; border: none; background: transparent; color: var(--muted);
+    font-size: 13px; border-radius: 8px; cursor: pointer; text-align: left;
+    font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sb-nav-item:hover { background: var(--tool-bg); color: var(--text); }
+  .sb-nav-item.active { background: var(--tool-bg); color: var(--text); font-weight: 600; }
+  .sb-section {
+    padding: 10px 16px 4px; font-size: 11px; color: var(--muted);
+    font-weight: 600; letter-spacing: .3px;
+  }
+  .sb-section .sb-count { font-weight: 400; }
+  /* ---- 底部状态栏 22px ---- */
+  #statusbar {
+    height: 22px; padding: 0 12px; display: flex; align-items: center; gap: 10px;
+    font-size: 11px; color: var(--muted); background: var(--panel);
+    border-top: 1px solid var(--border); flex-shrink: 0;
+    white-space: nowrap; overflow: hidden;
+  }
+  #statusbar .sb-right { margin-left: auto; }
   #sidebar .new-btn {
     margin: 12px; padding: 10px; background: var(--accent); color: #fff;
     border: none; border-radius: 10px; font-size: 14px; font-weight: 600;
@@ -357,8 +381,6 @@
 <body>
 <header>
   <span class="logo">pi</span>
-  <span class="cwd" id="cwd">loading...</span>
-  <span class="cwd" id="pi-ver" style="display:none"></span>
   <button class="toolbar-btn" id="btn-model" onclick="showModelModal()" title="切换模型">模型: ...</button>
   <button class="toolbar-btn" id="btn-thinking" onclick="showThinkingModal()" title="切换思考强度">思考: ...</button>
   <button class="toolbar-btn" id="btn-settings" onclick="showSettingsModal()" title="设置">⚙ 设置</button>
@@ -372,8 +394,17 @@
 
 <div id="main">
   <aside id="sidebar">
-    <button class="new-btn" onclick="newSession()">+ 新建对话</button>
+    <button class="new-btn" onclick="newSession()">＋ 新建任务</button>
+    <nav class="sb-nav">
+      <button class="sb-nav-item active" onclick="sbNavClick(this)">💬 助理</button>
+      <button class="sb-nav-item" onclick="sbNavClick(this)">🧩 专家·技能·连接器</button>
+      <button class="sb-nav-item" onclick="sbNavClick(this)">⏰ 定时任务</button>
+      <button class="sb-nav-item" onclick="sbNavClick(this)">📚 资料库</button>
+      <button class="sb-nav-item" onclick="sbNavClick(this)">⋯ 更多</button>
+    </nav>
+    <div class="sb-section">任务 <span class="sb-count" id="sb-task-count"></span></div>
     <div id="session-list"></div>
+    <div class="sb-section">空间 <span class="sb-count" id="sb-space-count"></span></div>
   </aside>
   <div id="chat-wrap">
     <div id="chat"><div id="chat-inner"></div><div id="scrollbar"><div id="thumb"></div></div></div>
@@ -390,6 +421,11 @@
     </div>
   </div>
 </div>
+
+<footer id="statusbar">
+  <span class="cwd" id="cwd">loading...</span>
+  <span class="sb-right cwd" id="pi-ver" style="display:none"></span>
+</footer>
 
 <div id="ctx-menu">
   <div class="ctx-item danger" id="ctx-delete" onclick="deleteSessionConfirm()">🗑 删除对话</div>
@@ -571,6 +607,16 @@ setTimeout(() => { if (isTestMode()) runFpsDiagnosis(); }, 2000);
     requestAnimationFrame(loop);
   })();
 })();
+function sbNavClick(el) {
+  document.querySelectorAll('.sb-nav-item').forEach((x) => x.classList.remove('active'));
+  el.classList.add('active');
+}
+function updateSidebarCounts(total) {
+  const t = document.getElementById('sb-task-count');
+  if (t) t.textContent = '(' + (total || 0) + ')';
+  const s = document.getElementById('sb-space-count');
+  if (s && !s.textContent) s.textContent = '(1)';
+}
 let busy = false;
 let lastAiText = '';
 let COMMANDS = {};
@@ -1098,6 +1144,7 @@ async function loadSessions() {
     const r = await fetch('/api/sessions');
     const data = await r.json();
     sessionList.innerHTML = '';
+    updateSidebarCounts((data.sessions || []).length);
     let activeEl = null;
     for (const s of data.sessions || []) {
       const item = document.createElement('div');
