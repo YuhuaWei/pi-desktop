@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('piWin', {
   minimize: () => ipcRenderer.send('win-control', 'min'),
   maximize: () => ipcRenderer.send('win-control', 'max'),
   close: () => ipcRenderer.send('win-control', 'close'),
+  onMaximizedChange: (cb) => ipcRenderer.on('win-maximized', (_e, v) => cb(!!v)),
 });

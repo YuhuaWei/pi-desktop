@@ -394,7 +394,7 @@
   <span class="busy-indicator" id="busy"></span>
   <div class="win-btns">
     <button class="win-btn" onclick="winControl('min')" title="最小化">─</button>
-    <button class="win-btn" onclick="winControl('max')" title="最大化/还原">□</button>
+    <button class="win-btn" id="win-max-btn" onclick="winControl('max')" title="最大化">□</button>
     <button class="win-btn close" onclick="winControl('close')" title="关闭">✕</button>
   </div>
 </header>
@@ -473,6 +473,15 @@ function winControl(action) {
   try {
     if (window.piWin && fn) window.piWin[fn]();
   } catch (e) {}
+}
+// 最大化/还原按钮图标随窗口状态切换（主进程 IPC 推送）
+if (window.piWin && window.piWin.onMaximizedChange) {
+  window.piWin.onMaximizedChange((max) => {
+    const b = document.getElementById('win-max-btn');
+    if (!b) return;
+    b.textContent = max ? '❐' : '□';
+    b.title = max ? '还原' : '最大化';
+  });
 }
 // ---- 主题切换（白天/黑夜）----
 function systemPrefersLight() {

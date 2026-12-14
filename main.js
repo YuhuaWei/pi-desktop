@@ -184,11 +184,13 @@ app.whenReady().then(async () => {
   // 窗口变化 → 防抖保存（resize/move/maximize/unmaximize/close）
   let _saveWinTimer = null;
   const scheduleSaveWin = () => { clearTimeout(_saveWinTimer); _saveWinTimer = setTimeout(() => saveWindowState(win), 400); };
+  const sendMaximized = (v) => { try { win.webContents.send('win-maximized', v); } catch {} };
   win.on('resize', scheduleSaveWin);
   win.on('move', scheduleSaveWin);
-  win.on('maximize', scheduleSaveWin);
-  win.on('unmaximize', scheduleSaveWin);
+  win.on('maximize', () => { scheduleSaveWin(); sendMaximized(true); });
+  win.on('unmaximize', () => { scheduleSaveWin(); sendMaximized(false); });
   win.on('close', () => saveWindowState(win));
+  win.webContents.on('did-finish-load', () => sendMaximized(win.isMaximized()));
   if (saved && saved.isMaximized) win.maximize();
   win.webContents.setFrameRate(Math.max(refreshRate, 60));
   log('frame rate set to ' + Math.max(refreshRate, 60) + 'fps');
