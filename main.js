@@ -29,6 +29,34 @@ function log(msg) {
   try { fs.appendFileSync(LOG, `[${new Date().toISOString()}] ${msg}\n`); } catch {}
 }
 
+// ---- 窗口状态持久化（记住上次大小/位置/最大化）----
+const WIN_STATE_FILE = path.join(__dirname, 'window-state.json');
+function loadWindowState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(WIN_STATE_FILE, 'utf8'));
+    if (s && Number.isFinite(s.width) && Number.isFinite(s.height) && s.width >= 300 && s.height >= 200) return s;
+  } catch {}
+  return null;
+}
+function isOnScreen(s) {
+  try {
+    const { screen } = require('electron');
+    return screen.getAllDisplays().some((d) => {
+      const wa = d.workArea;
+      const cx = s.x + Math.min(s.width, 200) / 2;
+      const cy = s.y + Math.min(s.height, 200) / 2;
+      return cx >= wa.x && cx <= wa.x + wa.width && cy >= wa.y && cy <= wa.y + wa.height;
+    });
+  } catch { return false; }
+}
+function saveWindowState(win) {
+  try {
+    const b = win.getNormalBounds ? win.getNormalBounds() : win.getBounds();
+    const state = { x: b.x, y: b.y, width: b.width, height: b.height, isMaximized: win.isMaximized() };
+    fs.writeFileSync(WIN_STATE_FILE, JSON.stringify(state));
+  } catch (e) { log('saveWindowState: ' + e.message); }
+}
+
 process.on('uncaughtException', (err) => log('uncaught: ' + (err?.stack || err)));
 process.on('unhandledRejection', (err) => log('unhandledRejection: ' + (err?.stack || err)));
 
@@ -119,7 +147,9 @@ app.whenReady().then(async () => {
   const refreshRate = await getWindowsRefreshRate();
   log('windows refresh rate: ' + refreshRate + 'Hz');
 
-  const win = new BrowserWindow({
+  // 恢复上次窗口状态（大小/位置/最大化）
+  const saved = loadWindowState();
+  const winOpts = {
     width: 1320,
     height: 780,
     minWidth: 900,
@@ -134,7 +164,32 @@ app.whenReady().then(async () => {
       backgroundThrottling: false,
       preload: path.join(__dirname, 'preload.js'),
     },
-  });
+  };
+  if (saved) {
+    winOpts.width = saved.width;
+    winOpts.height = saved.height;
+    if (Number.isFinite(saved.x) && Number.isFinite(saved.y) && isOnScreen(saved)) {
+      winOpts.x = saved.x;
+      winOpts.y = saved.y;
+    }
+  } else {
+    // 首次（无历史）：不超过主屏工作区的 90%
+    try {
+      const wa = require('electron').screen.getPrimaryDisplay().workArea;
+      winOpts.width = Math.min(1320, Math.round(wa.width * 0.9));
+      winOpts.height = Math.min(780, Math.round(wa.height * 0.9));
+    } catch {}
+  }
+  const win = new BrowserWindow(winOpts);
+  // 窗口变化 → 防抖保存（resize/move/maximize/unmaximize/close）
+  let _saveWinTimer = null;
+  const scheduleSaveWin = () => { clearTimeout(_saveWinTimer); _saveWinTimer = setTimeout(() => saveWindowState(win), 400); };
+  win.on('resize', scheduleSaveWin);
+  win.on('move', scheduleSaveWin);
+  win.on('maximize', scheduleSaveWin);
+  win.on('unmaximize', scheduleSaveWin);
+  win.on('close', () => saveWindowState(win));
+  if (saved && saved.isMaximized) win.maximize();
   win.webContents.setFrameRate(Math.max(refreshRate, 60));
   log('frame rate set to ' + Math.max(refreshRate, 60) + 'fps');
 
